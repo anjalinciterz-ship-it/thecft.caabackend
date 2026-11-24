@@ -116,7 +116,7 @@ const courses = [
     lengthLabel: 'Collection',
     gradient: 'linear-gradient(135deg,#c9973e,#5b3fa6)',
     categories: ['mindfulness', 'life-transformation'],
-    priceMinor: 29900,
+    priceMinor: 22900,
     currency: 'USD',
     availableForPurchase: true,
     publicationStatus: 'published',
