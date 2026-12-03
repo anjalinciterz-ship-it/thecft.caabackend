@@ -469,6 +469,26 @@ const liveClassRegistrationSchema = new Schema(
 );
 liveClassRegistrationSchema.index({ student: 1, occurrence: 1 }, { unique: true });
 
+/* A discount code is the only way an order's price comes down, and the one this
+   site needs is a private test code: type it and whatever is in the cart costs
+   `priceToMinor`, so the card charge is real but tiny. It is deliberately not a
+   percentage, because a percentage cannot land five differently priced courses
+   on the same dollar. */
+const discountSchema = new Schema(
+  {
+    code: { type: String, required: true, uppercase: true, trim: true, unique: true, index: true },
+    priceToMinor: { type: Number, required: true, min: 0 },
+    currency: { type: String, default: 'USD' },
+    note: { type: String, default: '' },
+    active: { type: Boolean, default: true },
+    expiresAt: { type: Date },
+    // Counted when the money actually arrives, so an abandoned checkout does not
+    // burn a use. It is here so a private code can be checked for leaking.
+    redemptions: { type: Number, default: 0 }
+  },
+  timestamps
+);
+
 export const User = model('User', userSchema);
 export const Course = model('Course', courseSchema);
 export const Module = model('Module', moduleSchema);
@@ -490,3 +510,4 @@ export const Counter = model('Counter', counterSchema);
 export const ContactMessage = model('ContactMessage', contactMessageSchema);
 export const Article = model('Article', articleSchema);
 export const LiveClassRegistration = model('LiveClassRegistration', liveClassRegistrationSchema);
+export const Discount = model('Discount', discountSchema);

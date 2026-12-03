@@ -1,4 +1,4 @@
-import { Counter, Course, EmailMessage, Entitlement, Notification, Order, Payment, AuditLog, User } from '../models/index.js';
+import { Counter, Course, Discount, EmailMessage, Entitlement, Notification, Order, Payment, AuditLog, User } from '../models/index.js';
 import { env } from '../config/env.js';
 import { ApiError } from '../lib/http.js';
 import { sendEmail } from './email.js';
@@ -65,7 +65,7 @@ export async function priceItems(items, discountCode, user) {
   if (currencies.length > 1) throw ApiError.conflict('mixed_currencies', 'These courses cannot be bought together.');
   const currency = currencies[0] || 'USD';
   const subtotalMinor = lines.reduce((sum, l) => sum + l.lineTotalMinor, 0);
-  const discountMinor = discountCode ? await discountFor(discountCode) : 0;
+  const discountMinor = discountCode ? await discountFor(discountCode, subtotalMinor, currency) : 0;
 
   return {
     currency,
@@ -76,11 +76,22 @@ export async function priceItems(items, discountCode, user) {
   };
 }
 
-async function discountFor(code) {
-  // Discount documents are not modelled yet; any code is refused rather than silently ignored.
-  throw new ApiError('invalid_discount_code', 422, `“${code}” is not a valid discount code.`, {
-    issues: [{ path: 'discountCode', field: 'discountCode', message: 'Unknown discount code.' }]
-  });
+async function discountFor(code, subtotalMinor, currency) {
+  const normalized = String(code).trim().toUpperCase();
+  const found = normalized ? await Discount.findOne({ code: normalized }) : null;
+  const spent = found?.expiresAt instanceof Date && found.expiresAt <= new Date();
+  // No issues field here: the client appends them after the message, and a
+  // sentence the student can read is the whole job of a refused code.
+  if (!found || !found.active || spent) {
+    throw new ApiError('invalid_discount_code', 422, `“${code}” is not a valid discount code.`);
+  }
+  if (found.currency !== currency) {
+    throw new ApiError('discount_currency_mismatch', 422, 'That discount code cannot be used with this currency.');
+  }
+  // The code names what the order ends up costing, so the discount is whatever
+  // stands between the cart and that number. A cart already at or below it gets
+  // nothing taken off rather than a negative total.
+  return Math.max(subtotalMinor - found.priceToMinor, 0);
 }
 
 // A bundle is bought as a single line but opens every offering inside it, so both
@@ -124,6 +135,12 @@ export async function fulfilOrder({ order, event = null, actor = null }) {
   order.paidAt = order.paidAt || new Date();
   if (event?.id) order.providerSessionId = event.id;
   await order.save();
+
+  // Counted here rather than when the order is opened, because a checkout that
+  // was never paid is not a use of somebody's code.
+  if (order.discountCode) {
+    await Discount.updateOne({ code: String(order.discountCode).toUpperCase() }, { $inc: { redemptions: 1 } }).catch(() => null);
+  }
 
   await Payment.findOneAndUpdate(
     { order: order.id },

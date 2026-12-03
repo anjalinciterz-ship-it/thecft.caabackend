@@ -71,7 +71,7 @@ export async function startDevStack({ quiet = false, useRealAuth = false, liveMa
   const { seedCatalog } = await import('./seed.js');
   await seedCatalog();
 
-  const { User } = await import('../src/models/index.js');
+  const { User, Discount } = await import('../src/models/index.js');
   for (const [role, account] of Object.entries(funnelUser)) {
     const existing = await User.findOne({ email: account.email });
     if (existing) continue;
@@ -84,6 +84,20 @@ export async function startDevStack({ quiet = false, useRealAuth = false, liveMa
     });
     await user.save();
     await user.setPassword(account.password);
+  }
+
+  // A code is normally minted by scripts/create-discount.mjs against the real
+  // database. On this throwaway stack it comes from the environment instead, so
+  // the checkout page can be opened with a code that actually exists.
+  if (process.env.CFT_DEV_DISCOUNT) {
+    const [rawCode, units = '1'] = String(process.env.CFT_DEV_DISCOUNT).split(':');
+    const code = rawCode.trim().toUpperCase();
+    await Discount.findOneAndUpdate(
+      { code },
+      { $set: { code, priceToMinor: Math.round(Number(units) * 100), note: 'local stack test code', active: true } },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    );
+    console.log(`discount  ${code} is live here, every order it is used on costs ${Number(units).toFixed(2)}`);
   }
 
   const { createApp } = await import('../src/app.js');
