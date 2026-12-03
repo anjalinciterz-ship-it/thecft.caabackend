@@ -183,6 +183,10 @@ try {
   const templates = mails.map((m) => m.template);
   assert('student receipt is queued', templates.includes('order_paid'), mails.find((m) => m.template === 'order_paid')?.to);
   assert('admin is notified of the sale', templates.includes('purchase_admin_notice'), mails.find((m) => m.template === 'purchase_admin_notice')?.to);
+  // The receipt is the mail a buyer keeps, and the builder's own address is not
+  // where he goes for help with a course, so it leaves without that line.
+  assert('the receipt carries no builder footer', !/vaibhavbuilds/.test(mails.find((m) => m.template === 'order_paid')?.html || ''));
+  assert('the admin notice keeps it', /vaibhavbuilds/.test(mails.find((m) => m.template === 'purchase_admin_notice')?.html || ''));
 
   const library = await jar.call('/api/v1/student/courses?limit=60');
   const enrolled = library.data?.courses?.find((c) => c.slug === accelerator.slug);

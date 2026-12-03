@@ -5,12 +5,12 @@ import { EmailMessage } from '../models/index.js';
 let client;
 const resend = () => client || (client = new Resend(env.RESEND_API_KEY));
 
-const shell = (title, body, eyebrow = 'The Centre for Transformation') => `<!doctype html><html><body style="margin:0;background:#120A24;padding:24px;font-family:Georgia,serif;color:#F8F5EF">
+const shell = (title, body, eyebrow = 'The Centre for Transformation', { footer = true } = {}) => `<!doctype html><html><body style="margin:0;background:#120A24;padding:24px;font-family:Georgia,serif;color:#F8F5EF">
   <div style="max-width:560px;margin:0 auto;background:#1c1030;border:1px solid rgba(232,185,95,.35);border-radius:14px;padding:28px">
     <p style="margin:0 0 6px;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#E8B95F">${eyebrow}</p>
     <h1 style="margin:0 0 16px;font-size:24px;font-weight:600;color:#F8F5EF">${title}</h1>
     <div style="font-size:15px;line-height:1.65;color:#EDE7F5">${body}</div>
-    <p style="margin:26px 0 0;font-size:12px;color:#b9aecb">vaibhavbuilds.space · help@vaibhavbuilds.space</p>
+    ${footer ? '<p style="margin:26px 0 0;font-size:12px;color:#b9aecb">vaibhavbuilds.space · help@vaibhavbuilds.space</p>' : ''}
   </div>
 </body></html>`;
 
@@ -64,7 +64,9 @@ const templates = {
        <p><strong>You can start now:</strong></p><ul>${courses.map((c) => `<li>${c.title}</li>`).join('')}</ul>
        <p>Sign in and open <em>My learning</em>. Keep the lessons to yourself, every frame you watch carries your own
        email, so a copy floating around the internet is traceable back to one account.</p>
-       <p style="font-size:13px;color:#b9aecb">Order ${order.orderNumber} · ${(student.email || '').toUpperCase()}</p>`
+       <p style="font-size:13px;color:#b9aecb">Order ${order.orderNumber} · ${(student.email || '').toUpperCase()}</p>`,
+      undefined,
+      { footer: false }
     )
   }),
   purchase_admin_notice: ({ student, order, courses }) => ({
@@ -85,7 +87,9 @@ const templates = {
     html: shell(
       'Access opened',
       `<p>Hello ${student.firstName || 'friend'}, your place in <strong>${course.title}</strong> is ready.</p>
-       <p>Sign in to begin. Access is lifetime and stays on this email address.</p>`
+       <p>Sign in to begin. Access is lifetime and stays on this email address.</p>`,
+      undefined,
+      { footer: false }
     )
   }),
   otp_code: ({ otp }) => ({
