@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { Course, Lesson, Order, AuditLog } from '../models/index.js';
 import { ApiError, asyncHandler, ok, paginated } from '../lib/http.js';
@@ -103,6 +104,39 @@ router.post(
 
     const priced = await priceItems(payload.items, payload.discountCode, req.user);
     await assertDeliverable(priced.items);
+
+    // A page reloaded from the course page sends a fresh idempotency key, so
+    // without this the second click opens a second card page and a second order
+    // for the same course. Duplicate charges start that way, and the first
+    // card page becomes a link nobody can reach again, so a waiting order for
+    // the same thing is resumed instead of replaced.
+    if (priced.items.length === 1) {
+      const waiting = (await Order.find({
+        student: req.user.id,
+        paymentStatus: 'pending',
+        fulfillmentStatus: 'unfulfilled'
+      }).sort({ createdAt: -1 }).limit(5)).find((order) => order.items.length === 1
+        && String(order.items[0].course) === String(priced.items[0].course)
+        && (order.discountCode || '') === (payload.discountCode || '')
+        && order.totalMinor === priced.totalMinor);
+      if (waiting) {
+        // Stripe closes a card page 24 hours after it opens, so an older one is
+        // replaced on the same order rather than handed back as a dead link.
+        if (!waiting.checkoutUrl || Date.now() - new Date(waiting.createdAt).getTime() > 23 * 60 * 60 * 1000) {
+          const restarted = await createCheckout({ order: waiting, user: req.user, idempotencyKey: randomUUID() });
+          if (restarted.url) {
+            waiting.checkoutUrl = restarted.url;
+            waiting.providerSessionId = restarted.sessionId;
+          }
+          await waiting.save();
+          if (restarted.status === 'paid') {
+            await fulfilOrder({ order: waiting, actor: req.user });
+            return ok(res, { checkoutUrl: null, status: 'paid', order: orderSummary(waiting) });
+          }
+        }
+        return ok(res, { checkoutUrl: waiting.checkoutUrl, status: 'pending', order: orderSummary(waiting) });
+      }
+    }
 
     const order = await createOrder({
       user: req.user,

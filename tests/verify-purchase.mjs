@@ -155,6 +155,16 @@ try {
   });
   assert('the same idempotency key replays one order', replay.data?.order?.id === orderId, replay.data?.order?.orderNumber);
 
+  // A page reloaded from the course page arrives with a key nobody has seen, and
+  // that used to open a second order for the same course. This is MLA-2026-00032.
+  const secondClick = await jar.call('/api/v1/cart/checkout', {
+    method: 'POST',
+    headers: { 'Idempotency-Key': `verify-${randomUUID()}` },
+    body: { items: [{ productKind: 'course', productId: accelerator.slug }] }
+  });
+  assert('a fresh key resumes the waiting order', secondClick.data?.order?.id === orderId, secondClick.data?.order?.orderNumber);
+  assert('and no second order is opened for the same course', (await Order.countDocuments({ student: student.id })) === 1, `${await Order.countDocuments({ student: student.id })} orders`);
+
   const earlyLibrary = await jar.call('/api/v1/student/courses?limit=60');
   assert('a pending order grants no access', (earlyLibrary.data?.courses || []).length === 0);
 

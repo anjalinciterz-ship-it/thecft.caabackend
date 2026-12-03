@@ -16,7 +16,10 @@ export function assertCheckoutPossible() {
   }
 }
 
-export async function createCheckout({ order, user }) {
+// The key is the order's own by default, so a retry of the same order cannot
+// open a second card page. A restarted page passes a fresh key, because Stripe
+// would otherwise replay the session that has already expired.
+export async function createCheckout({ order, user, idempotencyKey = order.idempotencyKey }) {
   if (order.totalMinor === 0) return { status: 'paid', url: null, sessionId: `free_${order.id}` };
 
   if (env.stripeConfigured) {
@@ -38,7 +41,7 @@ export async function createCheckout({ order, user }) {
         cancel_url: `${env.FRONTEND_URL}/dashboard?checkout=cancelled&order=${order.id}`,
         allow_promotion_codes: true
       },
-      { idempotencyKey: order.idempotencyKey }
+      { idempotencyKey }
     );
     return { status: 'pending', url: session.url, sessionId: session.id };
   }
