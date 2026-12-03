@@ -86,7 +86,7 @@ const templates = {
     )
   }),
   otp_code: ({ otp }) => ({
-    subject: otp?.purpose === 'signup' ? 'Finish creating your Mind Life account' : 'Your Mind Life verification code',
+    subject: otp?.purpose === 'signup' ? 'Finish creating your account' : 'Your verification code',
     html: shell(
       'Verification code',
       `<p style="font-size:34px;letter-spacing:.26em;color:#E8B95F;font-family:monospace">${otp?.code || ''}</p>
@@ -94,13 +94,13 @@ const templates = {
     )
   }),
   magic_link: ({ magic }) => ({
-    subject: 'Your Mind Life sign-in link',
+    subject: 'Your sign-in link',
     html: shell(
       'Sign in with one click',
       `<p>Press the button below and you are in, no password, no code to copy.</p>
        <p style="margin:26px 0"><a href="${magic?.url || '#'}"
           style="display:inline-block;padding:14px 26px;border-radius:999px;background:#E8B95F;color:#120A24;
-                 font-family:Georgia,serif;font-size:16px;font-weight:700;text-decoration:none">Sign in to Mind Life</a></p>
+                 font-family:Georgia,serif;font-size:16px;font-weight:700;text-decoration:none">Sign in to the Centre</a></p>
        <p>The link works once and expires in ${magic?.minutes || 10} minutes. Open it on this device; if the button
        does not appear, paste the address into your browser.</p>
        <p style="font-size:13px;word-break:break-all;color:#b9aecb">${magic?.url || ''}</p>
