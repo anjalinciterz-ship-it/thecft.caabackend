@@ -42,12 +42,15 @@ const recipients = (value) => {
 
 /** A one-time code must not linger in the mail log once the message has gone out. */
 async function redact(record, template) {
-  // A magic link is a credential in URL form, so it is treated exactly like a code.
-  if (!['otp_code', 'magic_link'].includes(template)) return;
+  // A magic link and a reset link are credentials in URL form, so they are
+  // treated exactly like a code.
+  if (!['otp_code', 'magic_link', 'password_reset'].includes(template)) return;
   record.html = '';
-  record.text = template === 'magic_link'
-    ? 'Sign-in link redacted after delivery.'
-    : 'Verification code redacted after delivery.';
+  record.text = template === 'otp_code'
+    ? 'Verification code redacted after delivery.'
+    : template === 'password_reset'
+      ? 'Reset link redacted after delivery.'
+      : 'Sign-in link redacted after delivery.';
 }
 
 const templates = {
@@ -108,6 +111,32 @@ const templates = {
        open your account without your mail inbox.</p>`
     )
   }),
+  password_reset: ({ student, reset }) => ({
+    subject: 'Choose a new password',
+    html: shell(
+      'Password reset',
+      `<p>Hello ${student?.firstName || 'friend'},</p>
+       <p>Someone asked to reset the password on your account. Press the button below and choose a new one.</p>
+       <p style="margin:26px 0"><a href="${reset?.url || '#'}"
+          style="display:inline-block;padding:14px 26px;border-radius:999px;background:#E8B95F;color:#120A24;
+                 font-family:Georgia,serif;font-size:16px;font-weight:700;text-decoration:none">Choose a new password</a></p>
+       <p>The link works once and expires in ${reset?.minutes || 30} minutes. Nothing changes until you save a new
+       password, so if you did not ask for this, ignore the message and your current password keeps working.</p>
+       <p style="font-size:13px;word-break:break-all;color:#b9aecb">${reset?.url || ''}</p>
+       <p style="font-size:13px;color:#b9aecb">If the button does not appear, paste the address into your browser.</p>`
+    )
+  }),
+  password_changed: ({ student }) => ({
+    subject: 'Your password was changed',
+    html: shell(
+      'Password changed',
+      `<p>Hello ${student?.firstName || 'friend'},</p>
+       <p>Your password was changed just now, and every other device signed in to your account has been signed out.
+       Sign in again with the new password wherever you use it.</p>
+       <p>If that was not you, open a reset link straight away, choose a new password again, and reply to this email
+       so we can look at the account with you.</p>`
+    )
+  }),
   contact_message: ({ contact }) => ({
     subject: `Website message: ${plain(contact.topic) || plain(contact.name) || 'new enquiry'}`.slice(0, 120),
     replyTo: contact.email,
@@ -127,10 +156,10 @@ const templates = {
   })
 };
 
-export async function sendEmail({ template, to, student, order, courses, course, otp, magic, contact, orderRef, studentRef }) {
+export async function sendEmail({ template, to, student, order, courses, course, otp, magic, reset, contact, orderRef, studentRef }) {
   const built = templates[template];
   if (!built) throw new Error(`Unknown email template: ${template}`);
-  const { subject, html, replyTo } = built({ student, order, courses, course, otp, magic, contact });
+  const { subject, html, replyTo } = built({ student, order, courses, course, otp, magic, reset, contact });
   const record = await EmailMessage.create({
     template,
     to: String(to).toLowerCase(),

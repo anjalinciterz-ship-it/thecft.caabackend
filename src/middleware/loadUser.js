@@ -11,6 +11,12 @@ export async function attachUser(req, _res, next) {
       return next();
     }
     if (user.status !== 'active') return next(ApiError.forbidden('This account is suspended.'));
+    // A password change raises the account's version, so any session stamped with
+    // an older one is retired on its next request instead of at sign-in time.
+    if ((Number(req.session.authVersion) || 0) !== (Number(user.authVersion) || 0)) {
+      req.session?.destroy?.();
+      return next();
+    }
     req.user = user;
     return next();
   } catch (err) {

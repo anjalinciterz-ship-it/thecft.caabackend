@@ -7,6 +7,8 @@ import { csrfGuard, issueCsrfToken, requireSignIn, assertNotTooManyAttempts, rec
 import { signInWithGoogle } from '../services/google.js';
 import { issueOtp, redeemOtp, maskDestination, OTP_MAX_ATTEMPTS } from '../services/otp.js';
 import { issueMagicLink, redeemMagicLink, MAGIC_LINK_TTL_SECONDS } from '../services/magicLink.js';
+import { issuePasswordReset, redeemPasswordReset } from '../services/passwordReset.js';
+import { sendEmail } from '../services/email.js';
 import { PlaybackSession, User } from '../models/index.js';
 
 export const router = Router();
@@ -28,6 +30,7 @@ const startSession = (req, user) =>
     req.session.regenerate((err) => {
       if (err) return reject(err);
       req.session.uid = String(user.id);
+      req.session.authVersion = Number(user.authVersion) || 0;
       if (carriedToken) req.session.csrfToken = carriedToken;
       req.session.ip = req.ip;
       return resolve();
@@ -265,16 +268,54 @@ router.post(
 router.post(
   '/password/forgot',
   csrfGuard,
-  asyncHandler(async () => {
-    throw ApiError.unavailable('Password resets are not configured on this server yet.');
+  asyncHandler(async (req, res) => {
+    if (!env.AUTH_PASSWORD_ENABLED) throw methodDisabled('an email code');
+    const { email } = validate(z.object({ email: z.string().trim().toLowerCase().min(3).max(254) }), req.body);
+    if (!EMAIL_PATTERN.test(email)) throw ApiError.badRequest('invalid_email', 'Enter a valid email address.');
+
+    const existing = await User.findOne({ email });
+    // An unknown or suspended address gets the same answer as a delivered link,
+    // and a mail that fails to leave the server is not mentioned either, or this
+    // page turns into a tool for finding out who is registered.
+    if (existing && existing.status === 'active') await issuePasswordReset({ user: existing });
+    ok(res, { accepted: true });
   })
 );
 
 router.post(
   '/password/reset',
   csrfGuard,
-  asyncHandler(async () => {
-    throw ApiError.unavailable('Password resets are not configured on this server yet.');
+  asyncHandler(async (req, res) => {
+    if (!env.AUTH_PASSWORD_ENABLED) throw methodDisabled('an email code');
+    const { token, password } = validate(
+      z.object({
+        token: z.string().min(20).max(512),
+        password: z
+          .string()
+          .min(10, 'Use at least 10 characters, including a letter and a number.')
+          .max(200)
+          .regex(/^(?=.*[A-Za-z])(?=.*\d).+$/, 'Use at least 10 characters, including a letter and a number.')
+      }),
+      req.body
+    );
+
+    const challenge = await redeemPasswordReset({ token, ip: clientIp(req) });
+    const user = await User.findById(challenge.user);
+    if (!user) throw ApiError.badRequest('reset_link_invalid', 'That reset link no longer works. Request a new one.');
+    if (user.status !== 'active') throw ApiError.forbidden('This account is suspended.');
+
+    // Raising the version first means the one save below writes the new password
+    // and the new version together, which is what invalidates other devices.
+    user.authVersion = (user.authVersion || 0) + 1;
+    await user.setPassword(password);
+
+    // A dead session must not keep holding a video slot, exactly as on sign-out.
+    await PlaybackSession.updateMany(
+      { student: user.id, endedAt: null },
+      { $set: { endedAt: new Date(), endedReason: 'password_changed' } }
+    );
+    await sendEmail({ template: 'password_changed', to: user.email, student: user });
+    ok(res, { changed: true });
   })
 );
 

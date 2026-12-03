@@ -17,6 +17,10 @@ const userSchema = new Schema(
     lastName: { type: String, trim: true, default: '' },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true, index: true },
     passwordHash: { type: String },
+    // Every sign-in stamps this number into its session. Raising it retires the
+    // sessions on other devices, so a recovered account cannot still be open on
+    // a laptop left signed in somewhere else.
+    authVersion: { type: Number, default: 0 },
     googleId: { type: String, index: true, sparse: true },
     username: { type: String, lowercase: true, trim: true, unique: true, sparse: true },
     avatarUrl: { type: String },
@@ -53,6 +57,7 @@ userSchema.set('toJSON', {
   transform(_doc, ret) {
     delete ret.passwordHash;
     delete ret.googleId;
+    delete ret.authVersion;
     delete ret.__v;
     return ret;
   }
@@ -401,6 +406,22 @@ const magicLinkChallengeSchema = new Schema(
 );
 magicLinkChallengeSchema.index({ destination: 1, expiresAt: 1 });
 
+// Shaped like a sign-in link but stored apart, because opening this one does not
+// grant a session, it only proves you may choose a new password.
+const passwordResetTokenSchema = new Schema(
+  {
+    user: userRef,
+    destination: { type: String, required: true, lowercase: true, trim: true },
+    tokenHash: { type: String, required: true, unique: true },
+    expiresAt: { type: Date, required: true, index: true },
+    resendAt: { type: Date, required: true },
+    consumedAt: { type: Date },
+    consumedIp: { type: String }
+  },
+  timestamps
+);
+passwordResetTokenSchema.index({ user: 1, expiresAt: 1 });
+
 const articleSchema = new Schema(
   {
     slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
@@ -464,6 +485,7 @@ export const AuditLog = model('AuditLog', auditLogSchema);
 export const Notification = model('Notification', notificationSchema);
 export const OtpChallenge = model('OtpChallenge', otpChallengeSchema);
 export const MagicLinkChallenge = model('MagicLinkChallenge', magicLinkChallengeSchema);
+export const PasswordResetToken = model('PasswordResetToken', passwordResetTokenSchema);
 export const Counter = model('Counter', counterSchema);
 export const ContactMessage = model('ContactMessage', contactMessageSchema);
 export const Article = model('Article', articleSchema);
