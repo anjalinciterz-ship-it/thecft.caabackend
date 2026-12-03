@@ -34,6 +34,22 @@ services:
         value: "true"
       - key: AUTH_OTP_EMAIL_ENABLED
         value: "true"
+      - key: AUTH_PASSWORD_ENABLED
+        value: "true"
+      - key: PAYMENT_PROVIDER
+        value: stripe
+      - key: STRIPE_API_KEY
+        sync: false
+      - key: STRIPE_PUBLISHABLE_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SIGNING_KEY
+        sync: false
+      - key: BUNNY_API_KEY
+        sync: false
+      - key: BUNNY_LIBRARY_ID
+        value: "802324"
+      - key: BUNNY_SIGNING_KEY
+        sync: false
       - key: EMAIL_PROVIDER
         sync: false
       - key: RESEND_API_KEY
