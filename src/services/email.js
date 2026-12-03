@@ -33,6 +33,13 @@ const plain = (value) =>
     .replace(/\s+/g, ' ')
     .trim();
 
+/* A notify variable may hold several addresses. Resend wants a list, not one
+   string with a comma inside it, or only the first recipient is ever reached. */
+const recipients = (value) => {
+  const parts = String(value).split(',').map((s) => s.trim()).filter(Boolean);
+  return parts.length > 1 ? parts : parts[0] || value;
+};
+
 /** A one-time code must not linger in the mail log once the message has gone out. */
 async function redact(record, template) {
   // A magic link is a credential in URL form, so it is treated exactly like a code.
@@ -149,7 +156,7 @@ export async function sendEmail({ template, to, student, order, courses, course,
   try {
     // The SDK answers with { data, error } instead of throwing, so a rejected
     // send looks like a resolved promise unless the error field is read.
-    const sent = await resend().emails.send({ from: env.EMAIL_FROM, to: record.to, subject, html, ...(replyTo ? { replyTo } : {}) });
+    const sent = await resend().emails.send({ from: env.EMAIL_FROM, to: recipients(record.to), subject, html, ...(replyTo ? { replyTo } : {}) });
     if (sent?.error) throw new Error(sent.error.message || 'The email provider rejected the message.');
     record.providerId = sent?.data?.id;
     record.status = 'sent';
