@@ -5,7 +5,7 @@ import { EmailMessage } from '../models/index.js';
 let client;
 const resend = () => client || (client = new Resend(env.RESEND_API_KEY));
 
-const shell = (title, body, eyebrow = 'Mind Life Academy') => `<!doctype html><html><body style="margin:0;background:#120A24;padding:24px;font-family:Georgia,serif;color:#F8F5EF">
+const shell = (title, body, eyebrow = 'The Centre for Transformation') => `<!doctype html><html><body style="margin:0;background:#120A24;padding:24px;font-family:Georgia,serif;color:#F8F5EF">
   <div style="max-width:560px;margin:0 auto;background:#1c1030;border:1px solid rgba(232,185,95,.35);border-radius:14px;padding:28px">
     <p style="margin:0 0 6px;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#E8B95F">${eyebrow}</p>
     <h1 style="margin:0 0 16px;font-size:24px;font-weight:600;color:#F8F5EF">${title}</h1>

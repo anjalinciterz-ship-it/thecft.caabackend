@@ -30,7 +30,7 @@ export async function createCheckout({ order, user }) {
           price_data: {
             currency: item.currency.toLowerCase(),
             unit_amount: item.unitPriceMinor,
-            product_data: { name: item.title, description: 'Mind Life Academy online course access' }
+            product_data: { name: item.title, description: 'The Centre for Transformation online course access' }
           }
         })),
         metadata: { orderId: String(order.id), orderNumber: order.orderNumber },
