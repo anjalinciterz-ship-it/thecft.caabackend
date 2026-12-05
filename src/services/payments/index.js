@@ -16,6 +16,36 @@ export function assertCheckoutPossible() {
   }
 }
 
+// A discount code lowers order.totalMinor and nothing else: the stored lines keep
+// their full course prices. Handing Stripe those prices bills full price for a
+// coupon the checkout page has already shown as applied, so this rebuilds the
+// lines from the amount the buyer was actually quoted.
+export function chargedLines(order) {
+  const lines = order.items.map((item) => ({
+    currency: String(item.currency || order.currency).toLowerCase(),
+    title: item.title,
+    unit_amount: item.lineTotalMinor ?? item.unitPriceMinor
+  }));
+  const subtotal = lines.reduce((sum, line) => sum + line.unit_amount, 0);
+  const payable = Math.max(subtotal - Math.min(order.discountMinor || 0, subtotal), 0);
+  if (lines.length === 1 || subtotal === 0) {
+    if (lines.length === 1) lines[0].unit_amount = payable;
+    return lines;
+  }
+  // Proportional shares, with the last line taking the rounding difference so the
+  // card page always adds up to the total the buyer was quoted.
+  let handedOut = 0;
+  lines.forEach((line, index) => {
+    if (index === lines.length - 1) {
+      line.unit_amount = payable - handedOut;
+      return;
+    }
+    line.unit_amount = Math.floor((line.unit_amount * payable) / subtotal);
+    handedOut += line.unit_amount;
+  });
+  return lines;
+}
+
 // The key is the order's own by default, so a retry of the same order cannot
 // open a second card page. A restarted page passes a fresh key, because Stripe
 // would otherwise replay the session that has already expired.
@@ -28,12 +58,12 @@ export async function createCheckout({ order, user, idempotencyKey = order.idemp
         mode: 'payment',
         customer_email: user?.email || order.email || undefined,
         client_reference_id: String(order.id),
-        line_items: order.items.map((item) => ({
+        line_items: chargedLines(order).map((line) => ({
           quantity: 1,
           price_data: {
-            currency: item.currency.toLowerCase(),
-            unit_amount: item.unitPriceMinor,
-            product_data: { name: item.title, description: 'The Centre for Transformation online course access' }
+            currency: line.currency,
+            unit_amount: line.unit_amount,
+            product_data: { name: line.title, description: 'The Centre for Transformation online course access' }
           }
         })),
         metadata: { orderId: String(order.id), orderNumber: order.orderNumber },
