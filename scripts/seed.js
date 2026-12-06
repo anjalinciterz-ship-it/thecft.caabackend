@@ -76,7 +76,7 @@ const courses = [
     description:
       'Join this accelerator course to form a deeper and more meaningful understanding of our world and increase your consciousness by opening the doors to your heart to the love that is waiting for you.',
     badge: 'Bestseller',
-    level: 'Beginner Friendly',
+    level: 'Beginners',
     lengthLabel: '10 Modules',
     gradient: 'linear-gradient(135deg,#3a2a63,#7a5cd6)',
     categories: ['consciousness', 'life-transformation'],
@@ -112,7 +112,7 @@ const courses = [
     description:
       'Explore a unique combination of emotional insight, life philosophy and meditation psychology. This collection is designed to help you better understand yourself, your thoughts, and your connection with the world around you.',
     badge: 'Bundle',
-    level: 'All Levels',
+    level: 'Beginners Plus',
     lengthLabel: 'Collection',
     gradient: 'linear-gradient(135deg,#c9973e,#5b3fa6)',
     categories: ['mindfulness', 'life-transformation'],
@@ -132,7 +132,7 @@ const courses = [
     description:
       'The first stage of the Spiritual Awakening pathway. These teachings are designed to help you build a stable meditation practice, understand the mechanics of consciousness, and begin living from a place of greater awareness.',
     badge: 'Most Popular',
-    level: 'Level 1',
+    level: 'Advanced',
     lengthLabel: 'Self-Paced',
     gradient: 'linear-gradient(135deg,#5b3fa6,#c9973e)',
     categories: ['spiritual-growth'],
@@ -152,7 +152,7 @@ const courses = [
     description:
       'The second stage of the pathway. SA2 deepens the work begun in SA1: detachment, stillness, worthiness, self-love and sacredness, taught in the live School class format.',
     badge: 'Advanced',
-    level: 'Level 2',
+    level: 'Advanced Plus',
     lengthLabel: 'Self-Paced',
     gradient: 'linear-gradient(135deg,#2f2258,#5b3fa6)',
     categories: ['spiritual-growth'],
@@ -172,7 +172,7 @@ const courses = [
     description:
       'An all-in-one transformation system designed for deep personal growth. This bundle integrates step-by-step consciousness acceleration with spiritual awakening practices to help you reach your highest potential.',
     badge: 'Complete Path',
-    level: 'Advanced',
+    level: 'Ultimate Advanced',
     lengthLabel: 'Full Program',
     gradient: 'linear-gradient(135deg,#1a1033,#7a5cd6)',
     categories: ['consciousness', 'spiritual-growth', 'life-transformation'],
